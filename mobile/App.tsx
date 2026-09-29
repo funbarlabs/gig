@@ -15,10 +15,15 @@ import {
 } from 'react-native';
 
 import { supabase } from './lib/supabase';
+import { OnboardingWizard, type OnboardingRole } from './screens/OnboardingWizard';
 
 const roles = ['artist', 'venue', 'booker', 'audience'] as const;
 type SignupRole = (typeof roles)[number];
-type Profile = { display_name: string; role: SignupRole | 'staff' };
+type Profile = {
+  display_name: string;
+  role: SignupRole | 'staff';
+  onboarding_completed: boolean;
+};
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -48,7 +53,7 @@ export default function App() {
 
     supabase
       .from('profiles')
-      .select('display_name, role')
+      .select('display_name, role, onboarding_completed')
       .eq('id', session.user.id)
       .single()
       .then(({ data, error }) => {
@@ -87,6 +92,24 @@ export default function App() {
   }
 
   if (session) {
+    if (!profile) {
+      return (
+        <SafeAreaView style={[styles.screen, styles.centered]}>
+          <ActivityIndicator size="large" color="#ff5a3d" />
+        </SafeAreaView>
+      );
+    }
+
+    if (!profile.onboarding_completed && profile.role !== 'staff') {
+      return (
+        <OnboardingWizard
+          onComplete={() => setProfile((current) => current ? { ...current, onboarding_completed: true } : current)}
+          role={profile.role as OnboardingRole}
+          session={session}
+        />
+      );
+    }
+
     return (
       <SafeAreaView style={styles.screen}>
         <StatusBar style="light" />
@@ -94,7 +117,7 @@ export default function App() {
           <Text style={styles.eyebrow}>YOU'RE ON THE LIST</Text>
           <Text style={styles.title}>Welcome, {profile?.display_name ?? 'music lover'}.</Text>
           <Text style={styles.subtitle}>
-            {profile ? `Signed in as ${profile.role}` : 'Loading your profile…'}
+            Signed in as {profile.role}
           </Text>
         </View>
         <Pressable style={styles.secondaryButton} onPress={() => supabase.auth.signOut()}>
