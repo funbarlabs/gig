@@ -7,7 +7,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  SafeAreaView,
   StyleSheet,
   Text,
   TextInput,
@@ -15,10 +14,15 @@ import {
 } from 'react-native';
 
 import { supabase } from './lib/supabase';
+import { OnboardingWizard, type OnboardingRole } from './screens/OnboardingWizard';
 
 const roles = ['artist', 'venue', 'booker', 'audience'] as const;
 type SignupRole = (typeof roles)[number];
-type Profile = { display_name: string; role: SignupRole | 'staff' };
+type Profile = {
+  display_name: string;
+  role: SignupRole | 'staff';
+  onboarding_completed: boolean;
+};
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -27,6 +31,9 @@ export default function App() {
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<SignupRole>('artist');
   const [loading, setLoading] = useState(true);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileLoadAttempt, setProfileLoadAttempt] = useState(0);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -46,16 +53,60 @@ export default function App() {
   useEffect(() => {
     if (!session) return;
 
-    supabase
-      .from('profiles')
-      .select('display_name, role')
-      .eq('id', session.user.id)
-      .single()
-      .then(({ data, error }) => {
-        if (error) Alert.alert('Could not load profile', error.message);
-        else setProfile(data as Profile);
-      });
-  }, [session]);
+    let active = true;
+    setProfile(null);
+    setProfileError(null);
+    setProfileLoading(true);
+
+    const loadProfile = async () => {
+      const selectProfile = () => supabase
+        .from('profiles')
+        .select('display_name, role, onboarding_completed')
+        .eq('id', session.user.id)
+        .maybeSingle();
+
+      let result = await selectProfile();
+
+      // Accounts created before the profile trigger was installed can have no
+      // profile row. Repair those accounts rather than failing `.single()`.
+      if (!result.error && !result.data) {
+        const { error: repairError } = await supabase.rpc('ensure_current_user_profile');
+        if (repairError) {
+          if (active) {
+            setProfileError(repairError.message);
+            setProfileLoading(false);
+          }
+          return;
+        }
+        result = await selectProfile();
+      }
+
+      if (!active) return;
+      if (result.error) {
+        setProfileError(result.error.message);
+        setProfileLoading(false);
+      } else if (result.data) {
+        setProfile(result.data as Profile);
+        setProfileLoading(false);
+      } else {
+        // `supabase db reset` removes auth users, but Expo's AsyncStorage still
+        // contains the old JWT. Clear that orphaned local session so the user
+        // can create/sign into an account that exists in the reset database.
+        await supabase.auth.signOut({ scope: 'local' });
+        if (active) {
+          setSession(null);
+          setProfileLoading(false);
+          Alert.alert(
+            'Please sign in again',
+            'Your saved session belonged to the database before it was reset.',
+          );
+        }
+      }
+    };
+
+    void loadProfile();
+    return () => { active = false; };
+  }, [profileLoadAttempt, session]);
 
   const signIn = async () => {
     setSubmitting(true);
@@ -80,32 +131,68 @@ export default function App() {
 
   if (loading) {
     return (
-      <SafeAreaView style={[styles.screen, styles.centered]}>
+      <View style={[styles.screen, styles.safeArea, styles.centered]}>
         <ActivityIndicator size="large" color="#ff5a3d" />
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (session) {
+    if (profileLoading || (!profile && !profileError)) {
+      return (
+        <View style={[styles.screen, styles.safeArea, styles.centered]}>
+          <ActivityIndicator size="large" color="#ff5a3d" />
+        </View>
+      );
+    }
+
+    if (profileError || !profile) {
+      return (
+        <View style={[styles.screen, styles.safeArea, styles.centered]}>
+          <Text style={styles.errorTitle}>We couldn't load your profile.</Text>
+          <Text style={styles.errorMessage}>{profileError ?? 'No profile was found for this account.'}</Text>
+          <Pressable
+            onPress={() => setProfileLoadAttempt((attempt) => attempt + 1)}
+            style={styles.primaryButton}
+          >
+            <Text style={styles.primaryButtonText}>Try Again</Text>
+          </Pressable>
+          <Pressable onPress={() => supabase.auth.signOut({ scope: 'local' })} style={styles.loginButton}>
+            <Text style={styles.loginText}>Sign Out</Text>
+          </Pressable>
+        </View>
+      );
+    }
+
+    if (!profile.onboarding_completed && profile.role !== 'staff') {
+      return (
+        <OnboardingWizard
+          onComplete={() => setProfile((current) => current ? { ...current, onboarding_completed: true } : current)}
+          role={profile.role as OnboardingRole}
+          session={session}
+        />
+      );
+    }
+
     return (
-      <SafeAreaView style={styles.screen}>
+      <View style={[styles.screen, styles.safeArea]}>
         <StatusBar style="light" />
         <View style={styles.hero}>
           <Text style={styles.eyebrow}>YOU'RE ON THE LIST</Text>
           <Text style={styles.title}>Welcome, {profile?.display_name ?? 'music lover'}.</Text>
           <Text style={styles.subtitle}>
-            {profile ? `Signed in as ${profile.role}` : 'Loading your profile…'}
+            Signed in as {profile.role}
           </Text>
         </View>
         <Pressable style={styles.secondaryButton} onPress={() => supabase.auth.signOut()}>
           <Text style={styles.secondaryButtonText}>Sign Out</Text>
         </Pressable>
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <View style={[styles.screen, styles.safeArea]}>
       <StatusBar style="light" />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -168,13 +255,16 @@ export default function App() {
           </Pressable>
         </View>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#121116', paddingHorizontal: 24 },
+  safeArea: { paddingBottom: 16, paddingTop: Platform.OS === 'android' ? 32 : 48 },
   centered: { alignItems: 'center', justifyContent: 'center' },
+  errorTitle: { color: '#f8f5ef', fontSize: 24, fontWeight: '800', textAlign: 'center' },
+  errorMessage: { color: '#a9a5af', fontSize: 15, lineHeight: 22, marginBottom: 20, marginTop: 10, textAlign: 'center' },
   content: { flex: 1, justifyContent: 'space-between', paddingBottom: 28, paddingTop: 56 },
   hero: { flex: 1, justifyContent: 'center' },
   logo: { color: '#ff5a3d', fontSize: 58, fontWeight: '900', letterSpacing: -4 },
