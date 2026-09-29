@@ -7,7 +7,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  SafeAreaView,
   StyleSheet,
   Text,
   TextInput,
@@ -51,15 +50,35 @@ export default function App() {
   useEffect(() => {
     if (!session) return;
 
-    supabase
-      .from('profiles')
-      .select('display_name, role, onboarding_completed')
-      .eq('id', session.user.id)
-      .single()
-      .then(({ data, error }) => {
-        if (error) Alert.alert('Could not load profile', error.message);
-        else setProfile(data as Profile);
-      });
+    let active = true;
+
+    const loadProfile = async () => {
+      const selectProfile = () => supabase
+        .from('profiles')
+        .select('display_name, role, onboarding_completed')
+        .eq('id', session.user.id)
+        .maybeSingle();
+
+      let result = await selectProfile();
+
+      // Accounts created before the profile trigger was installed can have no
+      // profile row. Repair those accounts rather than failing `.single()`.
+      if (!result.error && !result.data) {
+        const { error: repairError } = await supabase.rpc('ensure_current_user_profile');
+        if (repairError) {
+          if (active) Alert.alert('Could not create profile', repairError.message);
+          return;
+        }
+        result = await selectProfile();
+      }
+
+      if (!active) return;
+      if (result.error) Alert.alert('Could not load profile', result.error.message);
+      else if (result.data) setProfile(result.data as Profile);
+    };
+
+    void loadProfile();
+    return () => { active = false; };
   }, [session]);
 
   const signIn = async () => {
@@ -85,18 +104,18 @@ export default function App() {
 
   if (loading) {
     return (
-      <SafeAreaView style={[styles.screen, styles.centered]}>
+      <View style={[styles.screen, styles.safeArea, styles.centered]}>
         <ActivityIndicator size="large" color="#ff5a3d" />
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (session) {
     if (!profile) {
       return (
-        <SafeAreaView style={[styles.screen, styles.centered]}>
+        <View style={[styles.screen, styles.safeArea, styles.centered]}>
           <ActivityIndicator size="large" color="#ff5a3d" />
-        </SafeAreaView>
+        </View>
       );
     }
 
@@ -111,7 +130,7 @@ export default function App() {
     }
 
     return (
-      <SafeAreaView style={styles.screen}>
+      <View style={[styles.screen, styles.safeArea]}>
         <StatusBar style="light" />
         <View style={styles.hero}>
           <Text style={styles.eyebrow}>YOU'RE ON THE LIST</Text>
@@ -123,12 +142,12 @@ export default function App() {
         <Pressable style={styles.secondaryButton} onPress={() => supabase.auth.signOut()}>
           <Text style={styles.secondaryButtonText}>Sign Out</Text>
         </Pressable>
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <View style={[styles.screen, styles.safeArea]}>
       <StatusBar style="light" />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -191,12 +210,13 @@ export default function App() {
           </Pressable>
         </View>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#121116', paddingHorizontal: 24 },
+  safeArea: { paddingBottom: 16, paddingTop: Platform.OS === 'android' ? 32 : 48 },
   centered: { alignItems: 'center', justifyContent: 'center' },
   content: { flex: 1, justifyContent: 'space-between', paddingBottom: 28, paddingTop: 56 },
   hero: { flex: 1, justifyContent: 'center' },
