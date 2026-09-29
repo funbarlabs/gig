@@ -1,0 +1,91 @@
+import { useEffect, useMemo, useState } from 'react';
+import { StatusBar } from 'expo-status-bar';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { BookGiGScreen } from '../screens/BookGiGScreen';
+import { HomeScreen } from '../screens/HomeScreen';
+import { MapScreen } from '../screens/MapScreen';
+import { ProfileScreen, type ProfileScreenProfile } from '../screens/ProfileScreen';
+import { SearchScreen } from '../screens/SearchScreen';
+
+type TabName = 'Home' | 'Map' | 'Book a GiG' | 'Search' | 'Profile';
+
+type Props = {
+  profile: ProfileScreenProfile;
+  onSignOut: () => Promise<void>;
+};
+
+const tabIcons: Record<TabName, { active: string; inactive: string }> = {
+  Home: { active: '⌂', inactive: '⌂' },
+  Map: { active: '⌖', inactive: '⌖' },
+  'Book a GiG': { active: '✚', inactive: '+' },
+  Search: { active: '⌕', inactive: '⌕' },
+  Profile: { active: '♟', inactive: '♙' },
+};
+
+export function MainTabNavigator({ profile, onSignOut }: Props) {
+  const [activeTab, setActiveTab] = useState<TabName>('Home');
+  const canBook = profile.role === 'artist' || profile.role === 'venue' || profile.role === 'booker';
+  const tabs = useMemo<TabName[]>(() => canBook
+    ? ['Home', 'Map', 'Book a GiG', 'Search', 'Profile']
+    : ['Home', 'Map', 'Search', 'Profile'], [canBook]);
+
+  // A role refresh can remove the booking destination while it is selected.
+  useEffect(() => {
+    if (!tabs.includes(activeTab)) setActiveTab('Home');
+  }, [activeTab, tabs]);
+
+  const renderScreen = () => {
+    switch (activeTab) {
+      case 'Map': return <MapScreen />;
+      case 'Book a GiG': return <BookGiGScreen />;
+      case 'Search': return <SearchScreen />;
+      case 'Profile': return <ProfileScreen onSignOut={onSignOut} profile={profile} />;
+      default: return <HomeScreen />;
+    }
+  };
+
+  return (
+    <View style={styles.container}>
+      <StatusBar style="light" />
+      <View style={styles.screen}>{renderScreen()}</View>
+      <View accessibilityRole="tablist" style={styles.tabBar}>
+        {tabs.map((tab) => {
+          const selected = activeTab === tab;
+          const bookingTab = tab === 'Book a GiG';
+          return (
+            <Pressable
+              accessibilityLabel={tab}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              key={tab}
+              onPress={() => setActiveTab(tab)}
+              style={styles.tab}
+            >
+              <View style={[styles.iconWrap, bookingTab && styles.bookingIconWrap]}>
+                <Text style={[styles.icon, selected && styles.selectedIcon, bookingTab && styles.bookingIcon]}>
+                  {tabIcons[tab][selected ? 'active' : 'inactive']}
+                </Text>
+              </View>
+              <Text numberOfLines={1} style={[styles.label, selected && styles.selectedLabel]}>{tab}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { backgroundColor: '#0b0b0d', flex: 1 },
+  screen: { flex: 1 },
+  tabBar: { alignItems: 'center', backgroundColor: '#121216', borderTopColor: '#29292f', borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', minHeight: 76, paddingBottom: 8, paddingTop: 8 },
+  tab: { alignItems: 'center', flex: 1, gap: 3, justifyContent: 'center', minWidth: 0 },
+  iconWrap: { alignItems: 'center', height: 28, justifyContent: 'center', width: 32 },
+  bookingIconWrap: { backgroundColor: '#ff5a3d', borderRadius: 16 },
+  icon: { color: '#8d8d96', fontSize: 24, lineHeight: 27 },
+  selectedIcon: { color: '#f9f7f2' },
+  bookingIcon: { color: '#0b0b0d', fontSize: 22, fontWeight: '900' },
+  label: { color: '#8d8d96', fontSize: 10, fontWeight: '600', maxWidth: '100%' },
+  selectedLabel: { color: '#f9f7f2' },
+});

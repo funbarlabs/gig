@@ -14,12 +14,16 @@ import {
 } from 'react-native';
 
 import { supabase } from './lib/supabase';
+import { MainTabNavigator } from './navigation/MainTabNavigator';
 import { OnboardingWizard, type OnboardingRole } from './screens/OnboardingWizard';
 
 const roles = ['artist', 'venue', 'booker', 'audience'] as const;
 type SignupRole = (typeof roles)[number];
 type Profile = {
+  avatar_url: string | null;
+  bio: string | null;
   display_name: string;
+  handle: string;
   role: SignupRole | 'staff';
   onboarding_completed: boolean;
 };
@@ -61,7 +65,7 @@ export default function App() {
     const loadProfile = async () => {
       const selectProfile = () => supabase
         .from('profiles')
-        .select('display_name, role, onboarding_completed')
+        .select('handle, display_name, avatar_url, role, bio, onboarding_completed')
         .eq('id', session.user.id)
         .maybeSingle();
 
@@ -174,21 +178,7 @@ export default function App() {
       );
     }
 
-    return (
-      <View style={[styles.screen, styles.safeArea]}>
-        <StatusBar style="light" />
-        <View style={styles.hero}>
-          <Text style={styles.eyebrow}>YOU'RE ON THE LIST</Text>
-          <Text style={styles.title}>Welcome, {profile?.display_name ?? 'music lover'}.</Text>
-          <Text style={styles.subtitle}>
-            Signed in as {profile.role}
-          </Text>
-        </View>
-        <Pressable style={styles.secondaryButton} onPress={() => supabase.auth.signOut()}>
-          <Text style={styles.secondaryButtonText}>Sign Out</Text>
-        </Pressable>
-      </View>
-    );
+    return <MainTabNavigator profile={profile} onSignOut={async () => { await supabase.auth.signOut(); }} />;
   }
 
   return (
