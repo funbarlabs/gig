@@ -26,7 +26,7 @@ type Notification = { id: number; message: string; time: string; read: boolean }
 const profileTabs: { icon: string; key: ProfileTab; label: string }[] = [
   { icon: '▦', key: 'gigs', label: 'GiGs' },
   { icon: '▣', key: 'calendar', label: 'Calendar' },
-  { icon: '▤', key: 'wallet', label: 'Wallet' },
+  { icon: '$', key: 'wallet', label: 'Wallet' },
 ];
 
 const calendarDays = Array.from({ length: 35 }, (_, index) => index < 2 || index > 31 ? null : index - 1);
