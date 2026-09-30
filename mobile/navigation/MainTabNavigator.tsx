@@ -17,11 +17,28 @@ type Props = {
 
 const tabIcons: Record<TabName, { active: string; inactive: string }> = {
   Home: { active: '⌂', inactive: '⌂' },
-  Map: { active: '⌖', inactive: '⌖' },
+  Map: { active: '', inactive: '' },
   'Book a GiG': { active: '✚', inactive: '+' },
   Search: { active: '⌕', inactive: '⌕' },
-  Profile: { active: '♟', inactive: '♙' },
+  Profile: { active: '', inactive: '' },
 };
+
+function MapPinIcon({ selected }: { selected: boolean }) {
+  return (
+    <View style={[styles.pin, selected && styles.selectedIconBorder]}>
+      <View style={[styles.pinCenter, selected && styles.selectedIconBackground]} />
+    </View>
+  );
+}
+
+function PersonIcon({ selected }: { selected: boolean }) {
+  return (
+    <View style={styles.personIcon}>
+      <View style={[styles.personHead, selected && styles.selectedIconBackground]} />
+      <View style={[styles.personBody, selected && styles.selectedIconBorder]} />
+    </View>
+  );
+}
 
 export function MainTabNavigator({ profile, onSignOut }: Props) {
   const [activeTab, setActiveTab] = useState<TabName>('Home');
@@ -63,9 +80,11 @@ export function MainTabNavigator({ profile, onSignOut }: Props) {
               style={styles.tab}
             >
               <View style={[styles.iconWrap, bookingTab && styles.bookingIconWrap]}>
-                <Text style={[styles.icon, selected && styles.selectedIcon, bookingTab && styles.bookingIcon]}>
-                  {tabIcons[tab][selected ? 'active' : 'inactive']}
-                </Text>
+                {tab === 'Map' ? <MapPinIcon selected={selected} /> : tab === 'Profile' ? <PersonIcon selected={selected} /> : (
+                  <Text style={[styles.icon, selected && styles.selectedIcon, bookingTab && styles.bookingIcon]}>
+                    {tabIcons[tab][selected ? 'active' : 'inactive']}
+                  </Text>
+                )}
               </View>
               <Text numberOfLines={1} style={[styles.label, selected && styles.selectedLabel]}>{tab}</Text>
             </Pressable>
@@ -86,6 +105,13 @@ const styles = StyleSheet.create({
   icon: { color: '#8d8d96', fontSize: 24, lineHeight: 27 },
   selectedIcon: { color: '#f9f7f2' },
   bookingIcon: { color: '#0b0b0d', fontSize: 22, fontWeight: '900' },
+  pin: { borderColor: '#8d8d96', borderRadius: 11, borderWidth: 2, height: 22, transform: [{ rotate: '45deg' }], width: 22 },
+  pinCenter: { backgroundColor: '#8d8d96', borderRadius: 3, height: 6, left: 6, position: 'absolute', top: 6, width: 6 },
+  personIcon: { alignItems: 'center', height: 26, justifyContent: 'flex-end', width: 26 },
+  personHead: { backgroundColor: '#8d8d96', borderRadius: 5, height: 10, position: 'absolute', top: 1, width: 10 },
+  personBody: { borderColor: '#8d8d96', borderRadius: 9, borderWidth: 2, height: 13, width: 21 },
+  selectedIconBackground: { backgroundColor: '#f9f7f2' },
+  selectedIconBorder: { borderColor: '#f9f7f2' },
   label: { color: '#8d8d96', fontSize: 10, fontWeight: '600', maxWidth: '100%' },
   selectedLabel: { color: '#f9f7f2' },
 });
