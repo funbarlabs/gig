@@ -26,6 +26,10 @@ type Profile = {
   handle: string;
   role: SignupRole | 'staff';
   onboarding_completed: boolean;
+  city: string | null;
+  state: string | null;
+  is_public: boolean;
+  metadata: Record<string, unknown>;
 };
 
 export default function App() {
@@ -65,7 +69,7 @@ export default function App() {
     const loadProfile = async () => {
       const selectProfile = () => supabase
         .from('profiles')
-        .select('handle, display_name, avatar_url, role, bio, onboarding_completed')
+        .select('handle, display_name, avatar_url, role, bio, city, state, is_public, metadata, onboarding_completed')
         .eq('id', session.user.id)
         .maybeSingle();
 
@@ -178,7 +182,7 @@ export default function App() {
       );
     }
 
-    return <MainTabNavigator profile={profile} onSignOut={async () => { await supabase.auth.signOut(); }} />;
+    return <MainTabNavigator onProfileChange={(nextProfile) => setProfile((current) => current ? { ...current, ...nextProfile } : current)} profile={profile} onSignOut={async () => { await supabase.auth.signOut(); }} />;
   }
 
   return (

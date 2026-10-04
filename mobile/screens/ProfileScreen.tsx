@@ -19,9 +19,13 @@ export type ProfileScreenProfile = {
   display_name: string;
   handle: string;
   role: ProfileRole;
+  city: string | null;
+  state: string | null;
+  is_public: boolean;
+  metadata: Record<string, unknown>;
 };
 
-type Props = { profile: ProfileScreenProfile; onSignOut: () => Promise<void> };
+type Props = { profile: ProfileScreenProfile; onEdit: () => void; onSignOut: () => Promise<void> };
 type ProfileTab = 'gigs' | 'calendar' | 'wallet';
 
 const profileTabs: { icon: string; key: ProfileTab; label: string }[] = [
@@ -35,7 +39,7 @@ export const getProfileTabs = (role: ProfileRole) =>
 
 const calendarDays = Array.from({ length: 35 }, (_, index) => index < 2 || index > 31 ? null : index - 1);
 
-export function ProfileScreen({ profile, onSignOut }: Props) {
+export function ProfileScreen({ profile, onEdit, onSignOut }: Props) {
   const [activeTab, setActiveTab] = useState<ProfileTab>('gigs');
   const profileUrl = useMemo(() => `https://gig.app/${profile.handle}`, [profile.handle]);
   const visibleTabs = getProfileTabs(profile.role);
@@ -57,7 +61,7 @@ export function ProfileScreen({ profile, onSignOut }: Props) {
       <ScrollView contentContainerStyle={styles.content}>
         <ProfileHeader handle={profile.handle} onSignOut={onSignOut} />
         <ProfileIdentity avatarUrl={profile.avatar_url} bio={profile.bio} displayName={profile.display_name} handle={profile.handle} role={profile.role} />
-        <ProfileActions onEdit={() => Alert.alert('Coming soon', 'Profile editing will be available soon.')} onShare={() => void shareProfile()} />
+        <ProfileActions onEdit={onEdit} onShare={() => void shareProfile()} />
 
         <View accessibilityRole="tablist" style={styles.profileTabs}>
           {visibleTabs.map((tab) => {

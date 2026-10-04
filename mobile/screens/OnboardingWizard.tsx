@@ -16,8 +16,8 @@ import {
 
 import { supabase } from '../lib/supabase';
 
-const GENRES = ['Rock', 'Pop', 'Hip-Hop', 'Electronic', 'Country', 'Jazz', 'Folk', 'Metal'];
-const SCENES = ['All ages', 'DIY', 'Nightlife', 'Festivals', 'Listening room'];
+export const GENRES = ['Rock', 'Pop', 'Hip-Hop', 'Electronic', 'Country', 'Jazz', 'Folk', 'Metal'];
+export const SCENES = ['All ages', 'DIY', 'Nightlife', 'Festivals', 'Listening room'];
 
 export type OnboardingRole = 'artist' | 'venue' | 'booker' | 'audience';
 
