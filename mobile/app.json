@@ -6,6 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "plugins": [["expo-image-picker", {"photosPermission": "Allow GiG to access your photos so you can update your profile picture.", "cameraPermission": "Allow GiG to use your camera so you can take a profile picture.", "microphonePermission": false}]],
     "ios": {
       "supportsTablet": true
     },

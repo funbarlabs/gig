@@ -7,12 +7,14 @@ import { HomeScreen } from '../screens/HomeScreen';
 import { MapScreen } from '../screens/MapScreen';
 import { ProfileScreen, type ProfileScreenProfile } from '../screens/ProfileScreen';
 import { SearchScreen } from '../screens/SearchScreen';
+import { EditProfileScreen } from '../screens/EditProfileScreen';
 
 type TabName = 'Home' | 'Map' | 'Book a GiG' | 'Search' | 'Profile';
 
 type Props = {
   profile: ProfileScreenProfile;
   onSignOut: () => Promise<void>;
+  onProfileChange: (profile: ProfileScreenProfile) => void;
 };
 
 const tabIcons: Record<TabName, { active: string; inactive: string }> = {
@@ -40,8 +42,9 @@ function PersonIcon({ selected }: { selected: boolean }) {
   );
 }
 
-export function MainTabNavigator({ profile, onSignOut }: Props) {
+export function MainTabNavigator({ profile, onProfileChange, onSignOut }: Props) {
   const [activeTab, setActiveTab] = useState<TabName>('Home');
+  const [editingProfile, setEditingProfile] = useState(false);
   const canBook = profile.role === 'artist' || profile.role === 'venue' || profile.role === 'booker';
   const tabs = useMemo<TabName[]>(() => canBook
     ? ['Home', 'Map', 'Book a GiG', 'Search', 'Profile']
@@ -57,7 +60,7 @@ export function MainTabNavigator({ profile, onSignOut }: Props) {
       case 'Map': return <MapScreen />;
       case 'Book a GiG': return <BookGiGScreen />;
       case 'Search': return <SearchScreen />;
-      case 'Profile': return <ProfileScreen onSignOut={onSignOut} profile={profile} />;
+      case 'Profile': return <ProfileScreen onEdit={() => setEditingProfile(true)} onSignOut={onSignOut} profile={profile} />;
       default: return <HomeScreen />;
     }
   };
@@ -65,6 +68,7 @@ export function MainTabNavigator({ profile, onSignOut }: Props) {
   return (
     <View style={styles.container}>
       <StatusBar style="light" />
+      {editingProfile ? <EditProfileScreen onCancel={() => setEditingProfile(false)} onSaved={(nextProfile) => { onProfileChange(nextProfile); setEditingProfile(false); }} profile={profile} /> : <>
       <View style={styles.screen}>{renderScreen()}</View>
       <View accessibilityRole="tablist" style={styles.tabBar}>
         {tabs.map((tab) => {
@@ -91,6 +95,7 @@ export function MainTabNavigator({ profile, onSignOut }: Props) {
           );
         })}
       </View>
+      </>}
     </View>
   );
 }
