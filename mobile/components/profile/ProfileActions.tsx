@@ -1,14 +1,16 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 type Props = {
-  onEdit: () => void;
+  label: string;
+  disabled?: boolean;
+  onAction: () => void;
   onShare: () => void;
 };
 
-export function ProfileActions({ onEdit, onShare }: Props) {
+export function ProfileActions({ label, disabled = false, onAction, onShare }: Props) {
   return (
     <View style={styles.actionRow}>
-      <Pressable accessibilityRole="button" onPress={onEdit} style={styles.actionButton}><Text style={styles.actionText}>Edit Profile</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityState={{ disabled, busy: disabled }} disabled={disabled} onPress={onAction} style={[styles.actionButton, disabled && { opacity: 0.5 }]}><Text style={styles.actionText}>{label}</Text></Pressable>
       <Pressable accessibilityRole="button" onPress={onShare} style={styles.actionButton}><Text style={styles.actionText}>Share Profile</Text></Pressable>
     </View>
   );

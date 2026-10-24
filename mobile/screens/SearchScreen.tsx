@@ -1,10 +1,11 @@
 import { ActivityIndicator, FlatList, Image, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { router } from 'expo-router';
 
 import { useProfileSearch } from '../lib/useProfileSearch';
 
 const filters = ['Artists', 'Venues', 'Bookers', 'Shows'];
 
-export function SearchScreen() {
+export function SearchScreen({ ownHandle, onViewOwnProfile }: { ownHandle: string; onViewOwnProfile: () => void }) {
   const search = useProfileSearch();
   const submitSearch = () => {
     Keyboard.dismiss();
@@ -57,7 +58,11 @@ export function SearchScreen() {
         onEndReached={search.loadMore}
         onEndReachedThreshold={0.4}
         renderItem={({ item }) => (
-          <View style={styles.resultRow}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`View @${item.handle}'s profile`} onPress={() => {
+            Keyboard.dismiss();
+            if (item.handle === ownHandle) onViewOwnProfile();
+            else router.push({ pathname: '/users/[id]', params: { id: item.id } });
+          }} style={styles.resultRow}>
             {item.avatar_url ? <Image source={{ uri: item.avatar_url }} style={styles.avatar} />
               : <View style={[styles.avatar, styles.avatarPlaceholder]}><Text style={styles.initial}>{(item.display_name || item.handle).charAt(0).toUpperCase()}</Text></View>}
             <View style={styles.resultIdentity}>
@@ -65,7 +70,7 @@ export function SearchScreen() {
               <Text numberOfLines={1} style={styles.resultName}>{item.display_name}</Text>
             </View>
             <Text style={styles.role}>{item.role}</Text>
-          </View>
+          </Pressable>
         )}
         style={styles.list}
       />

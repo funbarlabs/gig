@@ -25,7 +25,11 @@ export type ProfileScreenProfile = {
   metadata: Record<string, unknown>;
 };
 
-type Props = { profile: ProfileScreenProfile; onEdit: () => void; onSignOut: () => Promise<void> };
+export type PublicProfile = Pick<ProfileScreenProfile, 'avatar_url' | 'bio' | 'display_name' | 'handle' | 'role'>;
+type Props = { profile: PublicProfile } & (
+  | { mode?: 'owner'; onEdit: () => void; onSignOut: () => Promise<void> }
+  | { mode: 'visitor'; following: boolean; followPending: boolean; onToggleFollow: () => void; followerCount: number; followingCount: number }
+);
 type ProfileTab = 'gigs' | 'calendar' | 'wallet';
 
 const profileTabs: { icon: string; key: ProfileTab; label: string }[] = [
@@ -39,10 +43,12 @@ export const getProfileTabs = (role: ProfileRole) =>
 
 const calendarDays = Array.from({ length: 35 }, (_, index) => index < 2 || index > 31 ? null : index - 1);
 
-export function ProfileScreen({ profile, onEdit, onSignOut }: Props) {
+export function ProfileScreen(props: Props) {
+  const { profile } = props;
+  const isVisitor = props.mode === 'visitor';
   const [activeTab, setActiveTab] = useState<ProfileTab>('gigs');
   const profileUrl = useMemo(() => `https://gig.app/${profile.handle}`, [profile.handle]);
-  const visibleTabs = getProfileTabs(profile.role);
+  const visibleTabs = getProfileTabs(profile.role).filter((tab) => !isVisitor || tab.key !== 'wallet');
 
   useEffect(() => {
     if (profile.role === 'audience' && activeTab === 'wallet') setActiveTab('gigs');
@@ -59,9 +65,9 @@ export function ProfileScreen({ profile, onEdit, onSignOut }: Props) {
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
-        <ProfileHeader handle={profile.handle} onSignOut={onSignOut} />
-        <ProfileIdentity avatarUrl={profile.avatar_url} bio={profile.bio} displayName={profile.display_name} handle={profile.handle} role={profile.role} />
-        <ProfileActions onEdit={onEdit} onShare={() => void shareProfile()} />
+        {props.mode !== 'visitor' && <ProfileHeader handle={profile.handle} onSignOut={props.onSignOut} />}
+        <ProfileIdentity avatarUrl={profile.avatar_url} bio={profile.bio} displayName={profile.display_name} handle={profile.handle} role={profile.role} followerCount={props.mode === 'visitor' ? props.followerCount : undefined} followingCount={props.mode === 'visitor' ? props.followingCount : undefined} />
+        <ProfileActions label={props.mode === 'visitor' ? (props.followPending ? 'Please wait…' : props.following ? 'Following' : 'Follow') : 'Edit Profile'} disabled={props.mode === 'visitor' && props.followPending} onAction={props.mode === 'visitor' ? props.onToggleFollow : props.onEdit} onShare={() => void shareProfile()} />
 
         <View accessibilityRole="tablist" style={styles.profileTabs}>
           {visibleTabs.map((tab) => {
@@ -75,7 +81,7 @@ export function ProfileScreen({ profile, onEdit, onSignOut }: Props) {
 
         {activeTab === 'gigs' && <GiGsTab />}
         {activeTab === 'calendar' && <CalendarTab role={profile.role} />}
-        {activeTab === 'wallet' && profile.role !== 'audience' && <WalletTab />}
+        {activeTab === 'wallet' && !isVisitor && profile.role !== 'audience' && <WalletTab />}
       </ScrollView>
     </View>
   );

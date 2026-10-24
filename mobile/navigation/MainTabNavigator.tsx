@@ -59,7 +59,7 @@ export function MainTabNavigator({ profile, onProfileChange, onSignOut }: Props)
     switch (activeTab) {
       case 'Map': return <MapScreen />;
       case 'Book a GiG': return <BookGiGScreen />;
-      case 'Search': return <SearchScreen />;
+      case 'Search': return <SearchScreen ownHandle={profile.handle} onViewOwnProfile={() => setActiveTab('Profile')} />;
       case 'Profile': return <ProfileScreen onEdit={() => setEditingProfile(true)} onSignOut={onSignOut} profile={profile} />;
       default: return <HomeScreen />;
     }

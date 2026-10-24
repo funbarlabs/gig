@@ -9,9 +9,11 @@ type Props = {
   displayName: string;
   handle: string;
   role: ProfileRole;
+  followerCount?: number;
+  followingCount?: number;
 };
 
-export function ProfileIdentity({ avatarUrl, bio, displayName, handle, role }: Props) {
+export function ProfileIdentity({ avatarUrl, bio, displayName, handle, role, followerCount = 0, followingCount = 0 }: Props) {
   const [avatarVisible, setAvatarVisible] = useState(false);
   const initial = (displayName || handle || 'G').charAt(0).toUpperCase();
   const gigLabel = role === 'audience' ? 'Attended' : 'GiGs';
@@ -29,7 +31,7 @@ export function ProfileIdentity({ avatarUrl, bio, displayName, handle, role }: P
           <Text style={styles.handle}>@{handle}</Text>
           <View style={styles.badge}><Text style={styles.badgeText}>{role.toUpperCase()}</Text></View>
           <View style={styles.stats}>
-            {[['0', gigLabel], ['0', 'Followers'], ['0', 'Following']].map(([value, label]) => (
+            {[['0', gigLabel], [String(followerCount), 'Followers'], [String(followingCount), 'Following']].map(([value, label]) => (
               <View key={label} style={styles.stat}><Text style={styles.statValue}>{value}</Text><Text style={styles.statLabel}>{label}</Text></View>
             ))}
           </View>
