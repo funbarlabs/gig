@@ -12,6 +12,19 @@ existing accounts and data. Migration `04_storage_avatars.sql` creates the publi
 `avatars` bucket (5 MB; JPEG, PNG, and WebP) and restricts writes to each signed-in
 user's own folder. Without it, profile picture uploads fail with `Bucket not found`.
 
+Migration `05_search_profiles.sql` enables user search in the mobile Search tab.
+It returns only handles, display names, avatars, and roles for public Artists,
+Venues, and Bookers that have completed onboarding. Private profiles, Audience,
+and Staff accounts are excluded. Existing profile read policies stay in place.
+Search matches handles and display names without regard to case, with exact
+matches ranked before prefixes and other substring matches.
+
+Run the search regression checks against local Supabase (fixtures roll back):
+
+```sh
+docker exec -i supabase_db_gig psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/search_profiles.sql
+```
+
 In the mobile app, choose a picture in Edit Profile and tap **Save** to persist its
 URL to the profile. Selecting a picture alone only updates the editor preview.
 
