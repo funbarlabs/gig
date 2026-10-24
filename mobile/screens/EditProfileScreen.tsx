@@ -65,32 +65,40 @@ export function EditProfileScreen({ onCancel, onSaved, profile }: Props) {
     setValues(values.includes(value) ? values.filter((item) => item !== value) : [...values, value]);
 
   const uploadAvatar = async (source: 'camera' | 'library') => {
-    const permission = source === 'camera'
-      ? await ImagePicker.requestCameraPermissionsAsync()
-      : await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert('Permission required', `Please allow access to your ${source === 'camera' ? 'camera' : 'photos'} to update your picture.`);
-      return;
-    }
-    const result = source === 'camera'
-      ? await ImagePicker.launchCameraAsync({ allowsEditing: true, aspect: [1, 1], base64: true, mediaTypes: ['images'], quality: 0.72 })
-      : await ImagePicker.launchImageLibraryAsync({ allowsEditing: true, aspect: [1, 1], base64: true, mediaTypes: ['images'], quality: 0.72 });
-    if (result.canceled) return;
-
+    if (uploading || saving) return;
     setUploading(true);
     try {
+      const permission = source === 'camera'
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert('Permission required', `Please allow access to your ${source === 'camera' ? 'camera' : 'photos'} to update your picture.`);
+        return;
+      }
+      const result = source === 'camera'
+        ? await ImagePicker.launchCameraAsync({ allowsEditing: true, aspect: [1, 1], base64: true, mediaTypes: ['images'], quality: 0.72 })
+        : await ImagePicker.launchImageLibraryAsync({ allowsEditing: true, aspect: [1, 1], base64: true, mediaTypes: ['images'], quality: 0.72 });
+      if (result.canceled) return;
+
       const { data: userData, error: userError } = await supabase.auth.getUser();
       if (userError || !userData.user) throw userError ?? new Error('You must be signed in.');
       const asset = result.assets[0];
+      if (!asset) throw new Error('No picture was selected. Please try again.');
       const bytes = asset.base64
         ? Uint8Array.from(atob(asset.base64), (character) => character.charCodeAt(0)).buffer
         : asset.file
         ? await asset.file.arrayBuffer()
         : await (await fetch(asset.uri)).arrayBuffer();
-      const extension = asset.mimeType === 'image/png' ? 'png' : asset.mimeType === 'image/webp' ? 'webp' : 'jpg';
+      if (bytes.byteLength > 5 * 1024 * 1024) throw new Error('Please choose a picture smaller than 5 MB.');
+      // ImagePicker's base64 payload is JPEG data, even when the source asset has another MIME type.
+      const contentType = asset.base64 ? 'image/jpeg' : asset.mimeType ?? 'image/jpeg';
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(contentType)) {
+        throw new Error('Please choose a JPEG, PNG, or WebP picture.');
+      }
+      const extension = contentType === 'image/png' ? 'png' : contentType === 'image/webp' ? 'webp' : 'jpg';
       const path = `${userData.user.id}/avatar-${Date.now()}.${extension}`;
       const { error } = await supabase.storage.from('avatars').upload(path, bytes, {
-        contentType: asset.mimeType ?? 'image/jpeg',
+        contentType,
         upsert: false,
       });
       if (error) throw error;
@@ -168,7 +176,7 @@ export function EditProfileScreen({ onCancel, onSaved, profile }: Props) {
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View style={styles.pictureBlock}>
         {avatarUrl ? <Image source={{ uri: avatarUrl }} style={styles.avatar} /> : <View style={[styles.avatar, styles.avatarPlaceholder]}><Text style={styles.initial}>{initial}</Text></View>}
-        <Pressable disabled={uploading} onPress={chooseAvatarSource} style={styles.pictureButton}>{uploading ? <ActivityIndicator color="#ff5a3d" /> : <Text style={styles.pictureButtonText}>Edit picture or avatar</Text>}</Pressable>
+        <Pressable disabled={uploading || saving} onPress={chooseAvatarSource} style={styles.pictureButton}>{uploading ? <ActivityIndicator color="#ff5a3d" /> : <Text style={styles.pictureButtonText}>Edit picture or avatar</Text>}</Pressable>
       </View>
 
       <View style={styles.section}>
