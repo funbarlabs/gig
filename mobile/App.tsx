@@ -182,7 +182,7 @@ export default function App() {
       );
     }
 
-    return <MainTabNavigator onProfileChange={(nextProfile) => setProfile((current) => current ? { ...current, ...nextProfile } : current)} profile={profile} onSignOut={async () => { await supabase.auth.signOut(); }} />;
+    return <MainTabNavigator key={session.user.id} userId={session.user.id} onProfileChange={(nextProfile) => setProfile((current) => current ? { ...current, ...nextProfile } : current)} profile={profile} onSignOut={async () => { await supabase.auth.signOut(); }} />;
   }
 
   return (

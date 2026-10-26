@@ -28,6 +28,42 @@ docker exec -i supabase_db_gig psql -U postgres -d postgres -v ON_ERROR_STOP=1 <
 In the mobile app, choose a picture in Edit Profile and tap **Save** to persist its
 URL to the profile. Selecting a picture alone only updates the editor preview.
 
+## GiG booking
+
+Migration `07_gig_booking.sql` adds GiG requests, dated availability windows,
+role-filtered partner search with previous partners first, and in-app notifications.
+Apply it with `supabase migration up --local`. Submission validates the caller's
+role, both parties, future times, availability, disclosures, and signature, then
+saves the request and recipient notifications in one transaction. A retry with
+the same request key returns the original request without sending duplicates.
+Requests are readable only by participants; notifications only by recipients.
+
+Artist accounts choose a Venue, Venue accounts choose an Artist, and Booker or
+Staff (Admin) accounts choose both. Drafts remain in memory across tab switches
+and profile editing, and clear on sign-out or app restart. **Cancel booking**
+clears the draft. The Home notification button opens the latest 50 notifications;
+the inbox refreshes on opening, manually, and every 30 seconds while Home is mounted.
+
+Availability is stored as absolute timestamps in `booking_availability`. Owners
+can manage their own rows under RLS; a calendar management UI is a future step.
+When future available windows exist for a party, a proposed show must fit entirely
+inside one of them. Unavailable windows and accepted GiGs block overlapping times.
+Without published available windows, the wizard explicitly labels the time as a
+proposal requiring confirmation. Submitted requests do not reserve a time. The
+booking calendar uses live windows; the existing Profile calendar remains a demo.
+Times use the booking device's displayed IANA time zone and persist as UTC plus
+that zone. Payment is a proposed amount in USD; no funds move on submission.
+
+The placeholder agreement records only the initiating user's acknowledgement.
+Both parties' acceptance/signatures, request changes, declines, and push/email
+delivery are outside this first booking flow.
+
+Run the booking regression checks (fixtures roll back):
+
+```sh
+docker exec -i supabase_db_gig psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/gig_booking.sql
+```
+
 ## Local storage compatibility repair
 
 The local Storage API v1.72.1 was using `ON CONFLICT (name, bucket_id)` while its
